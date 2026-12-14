@@ -144,7 +144,7 @@ function makeDiscTexture(rim: boolean) {
   return texture;
 }
 
-function Bokeh({ tier }: { tier: Tier }) {
+function Bokeh({ tier, rig }: { tier: Tier; rig: StoryRig }) {
   const group = useRef<THREE.Group>(null);
   const items = useBokeh(tier === "high" ? 14 : 7);
   const discTexture = useMemo(() => makeDiscTexture(true), []);
@@ -155,6 +155,8 @@ function Bokeh({ tier }: { tier: Tier }) {
     if (!holder) return;
 
     const t = state.clock.elapsedTime;
+    // On a tall screen the flames are gathered closer to the middle, so some are always in view.
+    const spread = rig.compact ? 0.4 : 1;
 
     holder.children.forEach((child, index) => {
       const item = items[index];
@@ -162,6 +164,7 @@ function Bokeh({ tier }: { tier: Tier }) {
 
       const material = (child as THREE.Sprite).material as THREE.SpriteMaterial;
       material.opacity = item.base * flicker(t * item.speed + item.phase);
+      child.position.x = item.x * spread;
       child.position.y = item.y + Math.sin(t * 0.15 + item.phase) * 0.15;
     });
   });
@@ -226,17 +229,15 @@ function StoryScene({ rig, tier }: { rig: StoryRig; tier: Tier }) {
   );
 
   // Every frame, read the values the scroll timeline wrote and apply them.
+  // The timeline decides the camera for each layout, so nothing here depends on the screen shape.
   useFrame((state) => {
     const cam = state.camera as THREE.PerspectiveCamera;
     const t = state.clock.elapsedTime;
-    const aspect = state.size.width / state.size.height;
-    const narrow = aspect < 0.85;
-    const shift = narrow ? 0.09 * rig.camZ : 0;
 
     // Camera
-    cam.position.set(0, rig.camY - shift, rig.camZ * (narrow ? 1.22 : 1));
+    cam.position.set(0, rig.camY, rig.camZ);
     cam.fov = rig.fov;
-    cam.lookAt(0, rig.lookY - shift, 0);
+    cam.lookAt(0, rig.lookY, 0);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
 
@@ -247,7 +248,7 @@ function StoryScene({ rig, tier }: { rig: StoryRig; tier: Tier }) {
     const pipette = dropper.current;
 
     if (bottle) {
-      bottle.position.set(narrow ? 0 : rig.bottleX, bob, 0);
+      bottle.position.set(rig.bottleX, bob, 0);
       bottle.rotation.y = rig.bottleRotY + Math.sin(t * 0.45) * 0.045 * calm;
     }
 
@@ -256,7 +257,7 @@ function StoryScene({ rig, tier }: { rig: StoryRig; tier: Tier }) {
 
     if (pipette) {
       pipette.position.set(
-        (narrow ? 0.75 : 1.1) * swing,
+        (rig.compact ? 0.75 : 1.1) * swing,
         DROPPER_BASE_Y + rig.lift * LIFT_TRAVEL,
         0,
       );
@@ -395,7 +396,7 @@ function StoryScene({ rig, tier }: { rig: StoryRig; tier: Tier }) {
         />
       </Environment>
 
-      <Bokeh tier={tier} />
+      <Bokeh tier={tier} rig={rig} />
 
       <group ref={group}>
         <SerumBottle tier={tier} dropperRef={dropper} />
@@ -439,7 +440,7 @@ export default function SerumStage({ rig, tier, active, onReady }: Props) {
   return (
     <Canvas
       frameloop={active ? "always" : "never"}
-      dpr={tier === "high" ? [1, 1.75] : [1, 1.25]}
+      dpr={tier === "high" ? [1, 1.75] : [1, 1.5]}
       camera={{ fov: 30, position: [0, 2.1, 9.8], near: 0.1, far: 60 }}
       gl={{
         antialias: tier === "high",

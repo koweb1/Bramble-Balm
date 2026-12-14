@@ -4,6 +4,8 @@
 export type Anchor = { x: number; y: number };
 
 export type StoryRig = {
+  /** True for the phone layout, false for the wide layout. */
+  compact: boolean;
   /** 0 to 100: where the scroll timeline is. */
   progress: number;
   /** 0 to 1: the warm light sweeping across the glass in the opening. */
@@ -33,6 +35,7 @@ export type StoryRig = {
 
 export function createRig(): StoryRig {
   return {
+    compact: false,
     progress: 0,
     sweep: 0,
     bottleRotY: 0.35,

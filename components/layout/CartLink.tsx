@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { FiShoppingBag } from "react-icons/fi";
 import { useCart } from "@/hooks/useCart";
 
 export default function CartLink() {
@@ -11,13 +12,14 @@ export default function CartLink() {
     <Link
       href="/cart"
       aria-label={count > 0 ? `Cart, ${count} items` : "Cart"}
-      className="inline-flex items-center gap-2 py-2 transition-colors duration-500 ease-luxe hover:text-gold"
+      className="relative inline-flex h-11 w-11 items-center justify-center transition-colors duration-500 ease-luxe hover:text-gold md:h-auto md:w-auto md:gap-2 md:py-2"
     >
-      Cart
+      <FiShoppingBag aria-hidden="true" size={20} className="md:hidden" />
+      <span className="hidden md:inline">Cart</span>
       {count > 0 && (
         <span
           aria-hidden="true"
-          className="flex h-5 min-w-5 items-center justify-center rounded-full bg-gold px-1 text-xs font-medium text-noir"
+          className="absolute right-0 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gold px-1 text-[10px] font-medium text-noir md:static md:h-5 md:min-w-5 md:text-xs"
         >
           {count}
         </span>

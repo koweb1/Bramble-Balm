@@ -264,9 +264,10 @@ export default function SerumBottle({ tier, dropperRef }: Props) {
           />
           <meshPhysicalMaterial
             transparent
-            opacity={0.3}
-            roughness={0.05}
-            envMapIntensity={2}
+            color="#f3e6ee"
+            opacity={0.15}
+            roughness={0.03}
+            envMapIntensity={0.9}
             depthWrite={false}
             side={THREE.DoubleSide}
           />

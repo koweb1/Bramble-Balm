@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/*
+  "desk" is the wide layout of the home story: laptops, desktops and tablets held
+  sideways. Phones and tablets held upright use the compact layout.
+  This must match DESK_QUERY in utils/layout.ts.
+*/
+@custom-variant desk (@media (min-width: 1024px) and (min-height: 560px), (min-width: 768px) and (min-height: 560px) and (orientation: landscape));
+
 @theme inline {
   --color-noir: #1c0b19;
   --color-plum: #4a1942;
@@ -11,6 +18,17 @@
   --font-sans: var(--font-jost), "Segoe UI", system-ui, Arial, sans-serif;
 
   --ease-luxe: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Height of the sticky header. Shorter on phones. */
+:root {
+  --header-h: 3.5rem;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --header-h: 4rem;
+  }
 }
 
 html {

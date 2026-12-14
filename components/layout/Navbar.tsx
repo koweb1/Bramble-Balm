@@ -1,10 +1,6 @@
 import Link from "next/link";
+import { FiUser } from "react-icons/fi";
 import CartLink from "@/components/layout/CartLink";
-
-const links = [
-  { href: "/shop", label: "Shop" },
-  { href: "/account", label: "Account" },
-];
 
 export default function Navbar() {
   return (
@@ -17,25 +13,34 @@ export default function Navbar() {
       </a>
       <nav
         aria-label="Main"
-        className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 md:px-8"
+        className="mx-auto flex h-[var(--header-h)] max-w-7xl items-center justify-between px-4 md:px-8"
       >
         <Link
           href="/"
-          className="font-display text-xl tracking-wide text-gold md:text-2xl"
+          className="whitespace-nowrap font-display text-[1.15rem] tracking-wide text-gold md:text-2xl"
         >
           Bramble &amp; Balm
         </Link>
-        <ul className="flex items-center gap-5 text-sm md:gap-8">
-          {links.map((link) => (
-            <li key={link.href}>
-              <Link
-                href={link.href}
-                className="py-2 transition-colors duration-500 ease-luxe hover:text-gold"
-              >
-                {link.label}
-              </Link>
-            </li>
-          ))}
+
+        <ul className="flex items-center gap-0 text-sm md:gap-8">
+          <li>
+            <Link
+              href="/shop"
+              className="inline-flex h-11 items-center px-3 transition-colors duration-500 ease-luxe hover:text-gold md:px-0"
+            >
+              Shop
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/account"
+              aria-label="Account"
+              className="inline-flex h-11 w-11 items-center justify-center transition-colors duration-500 ease-luxe hover:text-gold md:w-auto"
+            >
+              <FiUser aria-hidden="true" size={20} className="md:hidden" />
+              <span className="hidden md:inline">Account</span>
+            </Link>
+          </li>
           <li>
             <CartLink />
           </li>
