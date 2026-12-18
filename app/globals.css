@@ -1,11 +1,22 @@
 @import "tailwindcss";
 
 /*
-  "desk" is the wide layout of the home story: laptops, desktops and tablets held
-  sideways. Phones and tablets held upright use the compact layout.
+  "desk" is the wide layout: laptops, desktops and tablets held sideways.
+  Phones and tablets held upright use the compact layout.
   This must match DESK_QUERY in utils/layout.ts.
 */
-@custom-variant desk (@media (min-width: 1024px) and (min-height: 560px), (min-width: 768px) and (min-height: 560px) and (orientation: landscape));
+@custom-variant desk {
+  @media (min-width: 768px) and (min-height: 560px) and (orientation: landscape) {
+    @slot;
+  }
+}
+
+/* "wide" is the three-column layout, from 1024px up. It is defined after "desk" so it wins. */
+@custom-variant wide {
+  @media (min-width: 1024px) {
+    @slot;
+  }
+}
 
 @theme inline {
   --color-noir: #1c0b19;

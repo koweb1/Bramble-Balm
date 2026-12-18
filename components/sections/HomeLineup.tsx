@@ -4,8 +4,11 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Link from "next/link";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
+import { useBottleFocus } from "@/components/sections/BottleHost";
 import ProductCard from "@/components/ui/ProductCard";
+import { useDesk } from "@/hooks/useDesk";
+import { DESK_QUERY } from "@/utils/layout";
 import type { Product } from "@/types/product";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
@@ -32,10 +35,14 @@ const INGREDIENTS = [
   "Oat extract",
 ];
 
-const HEADLINE =
+// Wide screens read the full line. Phones stop at the routine, because the closing
+// words of the story above already say "six bottles, one calm routine".
+const FULL_WORDS =
   "Cleanse, tone, treat, nourish, moisturise, protect. Six bottles, one calm ritual.".split(
     " ",
   );
+const COMPACT_WORDS =
+  "Cleanse, tone, treat, nourish, moisturise and protect.".split(" ");
 
 function inRoutineOrder(products: Product[]): Product[] {
   const position = (slug: string) => {
@@ -53,9 +60,32 @@ function stepFor(product: Product): string {
   );
 }
 
+function Words({ words, accentFrom }: { words: string[]; accentFrom: number }) {
+  return (
+    <>
+      {words.map((word, index) => (
+        <span key={index}>
+          <span
+            data-word
+            className={`inline-block ${index >= accentFrom ? "italic text-wine" : ""}`}
+          >
+            {word}
+          </span>{" "}
+        </span>
+      ))}
+    </>
+  );
+}
+
 export default function HomeLineup({ products }: { products: Product[] }) {
   const sectionRef = useRef<HTMLElement>(null);
+  const shelfRef = useRef<HTMLUListElement>(null);
+  const desk = useDesk();
+  const setFocus = useBottleFocus();
   const ordered = inRoutineOrder(products);
+  const total = String(ordered.length).padStart(2, "0");
+
+  /* ---------- Scroll animation ---------- */
 
   useGSAP(
     () => {
@@ -67,20 +97,22 @@ export default function HomeLineup({ products }: { products: Product[] }) {
       mm.add(
         {
           reduce: "(prefers-reduced-motion: reduce)",
+          desk: DESK_QUERY,
           wide: "(min-width: 1024px)",
-          mid: "(min-width: 640px) and (max-width: 1023px)",
         },
         (context) => {
-          const { reduce, wide, mid } = context.conditions as {
+          const {
+            reduce,
+            desk: isDesk,
+            wide,
+          } = context.conditions as {
             reduce: boolean;
+            desk: boolean;
             wide: boolean;
-            mid: boolean;
           };
 
           // Reduced motion: everything stays still and fully visible.
           if (reduce) return;
-
-          const columns = wide ? 3 : mid ? 2 : 1;
 
           // The eyebrow arrives first.
           gsap.fromTo(
@@ -100,8 +132,12 @@ export default function HomeLineup({ products }: { products: Product[] }) {
           const headline = root.querySelector("[data-headline]");
 
           if (headline) {
+            const words = Array.from(
+              headline.querySelectorAll<HTMLElement>("[data-word]"),
+            ).filter((word) => word.offsetParent !== null);
+
             gsap.fromTo(
-              headline.querySelectorAll("[data-word]"),
+              words,
               { opacity: 0.16 },
               {
                 opacity: 1,
@@ -158,73 +194,98 @@ export default function HomeLineup({ products }: { products: Product[] }) {
             );
           }
 
-          // Each card rises into place. Columns rise from different depths, so a row
-          // arrives in a stagger. On larger screens the middle column also drifts.
-          const parallax: Record<number, [number, number]> = wide
-            ? { 0: [0, -4], 1: [7, -8], 2: [0, -4] }
-            : mid
-              ? { 0: [0, -3], 1: [5, -6] }
-              : {};
-
           const cards = gsap.utils.toArray<HTMLElement>("[data-card]", root);
 
-          cards.forEach((card, index) => {
-            const column = index % columns;
-            const shell = card.querySelector<HTMLElement>("[data-parallax]");
-            const inner = card.querySelector<HTMLElement>("[data-card-inner]");
-            const line = card.querySelector<HTMLElement>("[data-line]");
+          if (isDesk) {
+            // Wide screens: each card rises into place. Columns rise from different
+            // depths, so a row arrives in a stagger, and the middle column drifts.
+            const columns = wide ? 3 : 2;
+            const parallax: Record<number, [number, number]> = wide
+              ? { 0: [0, -4], 1: [7, -8], 2: [0, -4] }
+              : { 0: [0, -3], 1: [5, -6] };
 
-            if (!shell || !inner || !line) return;
+            cards.forEach((card, index) => {
+              const column = index % columns;
+              const shell = card.querySelector<HTMLElement>("[data-parallax]");
+              const inner =
+                card.querySelector<HTMLElement>("[data-card-inner]");
+              const line = card.querySelector<HTMLElement>("[data-line]");
 
-            const range = parallax[column];
+              if (!shell || !inner || !line) return;
 
-            if (range) {
-              gsap.fromTo(
-                shell,
-                { yPercent: range[0] },
-                {
-                  yPercent: range[1],
-                  ease: "none",
+              const range = parallax[column];
+
+              if (range) {
+                gsap.fromTo(
+                  shell,
+                  { yPercent: range[0] },
+                  {
+                    yPercent: range[1],
+                    ease: "none",
+                    scrollTrigger: {
+                      trigger: card,
+                      start: "top bottom",
+                      end: "bottom top",
+                      scrub: true,
+                    },
+                  },
+                );
+              }
+
+              const rise = 90 + column * 60;
+
+              gsap
+                .timeline({
                   scrollTrigger: {
                     trigger: card,
                     start: "top bottom",
-                    end: "bottom top",
-                    scrub: true,
+                    end: "top 52%",
+                    scrub: 0.7,
+                  },
+                })
+                .fromTo(
+                  inner,
+                  { y: rise },
+                  { y: 0, duration: 1, ease: "power2.out" },
+                  0,
+                )
+                .fromTo(
+                  inner,
+                  { opacity: 0 },
+                  { opacity: 1, duration: 0.35, ease: "none" },
+                  0,
+                )
+                .fromTo(
+                  line,
+                  { scaleX: 0 },
+                  { scaleX: 1, duration: 0.8, ease: "power2.out" },
+                  0.15,
+                );
+            });
+          } else {
+            // Phones: the shelf slides in once, card after card. Nothing is tied to
+            // the scroll here, because the shelf has its own sideways scrolling.
+            const shelf = root.querySelector("[data-shelf]");
+
+            if (shelf) {
+              gsap.fromTo(
+                root.querySelectorAll("[data-parallax]"),
+                { x: 48, opacity: 0 },
+                {
+                  x: 0,
+                  opacity: 1,
+                  duration: 1,
+                  stagger: 0.09,
+                  ease: "power3.out",
+                  scrollTrigger: {
+                    trigger: shelf,
+                    start: "top 88%",
+                    once: true,
                   },
                 },
               );
             }
-
-            const rise = (columns === 1 ? 70 : 90) + column * 60;
-
-            gsap
-              .timeline({
-                scrollTrigger: {
-                  trigger: card,
-                  start: "top bottom",
-                  end: "top 52%",
-                  scrub: 0.7,
-                },
-              })
-              .fromTo(
-                inner,
-                { y: rise },
-                { y: 0, duration: 1, ease: "power2.out" },
-                0,
-              )
-              .fromTo(
-                inner,
-                { opacity: 0 },
-                { opacity: 1, duration: 0.35, ease: "none" },
-                0,
-              )
-              .fromTo(
-                line,
-                { scaleX: 0 },
-                { scaleX: 1, duration: 0.8, ease: "power2.out" },
-                0.15,
-              );
-          });
+          }
 
           // The closing invitation.
           const cta = root.querySelector("[data-cta]");
@@ -250,17 +311,135 @@ export default function HomeLineup({ products }: { products: Product[] }) {
     { scope: sectionRef },
   );
 
+  /* ---------- The swipe shelf (phones and tablets held upright) ---------- */
+
+  useEffect(() => {
+    if (desk) return;
+
+    const shelf = shelfRef.current;
+    if (!shelf) return;
+
+    const cards = Array.from(
+      shelf.querySelectorAll<HTMLElement>("[data-card]"),
+    );
+    const inners = cards.map((card) =>
+      card.querySelector<HTMLElement>("[data-card-inner]"),
+    );
+    const controls = shelf.parentElement;
+    const counter =
+      controls?.querySelector<HTMLElement>("[data-shelf-count]") ?? null;
+    const name =
+      controls?.querySelector<HTMLElement>("[data-shelf-name]") ?? null;
+    const bar =
+      controls?.querySelector<HTMLElement>("[data-shelf-bar]") ?? null;
+    const hint =
+      controls?.querySelector<HTMLElement>("[data-shelf-hint]") ?? null;
+    const reduce = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+
+    let active = -1;
+    let frame = 0;
+    let idle = 0;
+    let nearScreen = false;
+
+    // Tell the 3D host which card is in the middle, once the shelf has stopped moving.
+    const publish = () => {
+      const slug = cards[active]?.dataset.slug;
+      if (slug && nearScreen) setFocus(slug);
+    };
+
+    const update = () => {
+      frame = 0;
+
+      const center = shelf.scrollLeft + shelf.clientWidth / 2;
+      let best = 0;
+      let bestDistance = Infinity;
+
+      cards.forEach((card, index) => {
+        const middle = card.offsetLeft + card.offsetWidth / 2;
+        const distance = Math.abs(middle - center);
+
+        if (distance < bestDistance) {
+          best = index;
+          bestDistance = distance;
+        }
+
+        // The card in the middle is full size and bright. Its neighbours step back.
+        const inner = inners[index];
+
+        if (inner && !reduce) {
+          const closeness = Math.max(
+            0,
+            1 - distance / (card.offsetWidth * 0.9),
+          );
+          inner.style.transform = `scale(${(0.93 + 0.07 * closeness).toFixed(3)})`;
+          inner.style.opacity = (0.5 + 0.5 * closeness).toFixed(3);
+        }
+      });
+
+      const maxScroll = shelf.scrollWidth - shelf.clientWidth;
+      const ratio = maxScroll > 0 ? shelf.scrollLeft / maxScroll : 0;
+      const minimum = 1 / cards.length;
+
+      if (bar)
+        bar.style.transform = `scaleX(${(minimum + ratio * (1 - minimum)).toFixed(3)})`;
+
+      if (best !== active) {
+        active = best;
+
+        if (counter) counter.textContent = String(best + 1).padStart(2, "0");
+        if (name) name.textContent = cards[best].dataset.step ?? "";
+      }
+    };
+
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+      if (hint) hint.style.opacity = "0";
+
+      window.clearTimeout(idle);
+      idle = window.setTimeout(publish, 140);
+    };
+
+    // The 3D bottle is only started when the shelf is close to the screen.
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        nearScreen = entry.isIntersecting;
+        if (nearScreen) publish();
+      },
+      { rootMargin: "400px 0px" },
+    );
+
+    shelf.addEventListener("scroll", onScroll, { passive: true });
+    observer.observe(shelf);
+    update();
+
+    return () => {
+      shelf.removeEventListener("scroll", onScroll);
+      observer.disconnect();
+      window.clearTimeout(idle);
+      if (frame) cancelAnimationFrame(frame);
+
+      inners.forEach((inner) => {
+        if (inner) {
+          inner.style.transform = "";
+          inner.style.opacity = "";
+        }
+      });
+    };
+  }, [desk, setFocus]);
+
   return (
     <section
       ref={sectionRef}
       id="collection"
       aria-labelledby="lineup-heading"
-      className="relative overflow-hidden bg-ivory px-5 pb-28 pt-24 md:px-8 md:pb-36 md:pt-36"
+      className="relative overflow-hidden bg-ivory px-5 pb-24 pt-14 md:px-8 desk:pb-36 desk:pt-36"
     >
       <span
         data-ghost
         aria-hidden="true"
-        className="pointer-events-none absolute right-[3%] top-[2%] select-none font-display text-[34vw] italic leading-none text-noir/[0.035] md:text-[24vw]"
+        className="pointer-events-none absolute right-[-4%] top-[1%] select-none font-display text-[44vw] italic leading-none text-noir/[0.028] desk:right-[3%] desk:top-[2%] desk:text-[24vw] desk:text-noir/[0.035]"
       >
         06
       </span>
@@ -280,18 +459,15 @@ export default function HomeLineup({ products }: { products: Product[] }) {
             data-headline
             className="mt-6 text-[clamp(2.1rem,5.4vw,4.8rem)] leading-[1.06]"
           >
-            {HEADLINE.map((word, index) => (
-              <span key={index}>
-                <span
-                  data-word
-                  className={`inline-block ${
-                    index >= HEADLINE.length - 2 ? "italic text-wine" : ""
-                  }`}
-                >
-                  {word}
-                </span>{" "}
-              </span>
-            ))}
+            <span className="desk:hidden">
+              <Words
+                words={COMPACT_WORDS}
+                accentFrom={COMPACT_WORDS.length - 1}
+              />
+            </span>
+            <span className="hidden desk:inline">
+              <Words words={FULL_WORDS} accentFrom={FULL_WORDS.length - 2} />
+            </span>
           </h2>
         </div>
 
@@ -299,7 +475,7 @@ export default function HomeLineup({ products }: { products: Product[] }) {
         <div
           data-band
           aria-hidden="true"
-          className="relative mt-16 overflow-hidden border-y border-noir/10 py-5 md:mt-24"
+          className="relative mt-12 overflow-hidden border-y border-noir/10 py-4 md:mt-24 md:py-5"
         >
           <div
             data-marquee
@@ -314,31 +490,75 @@ export default function HomeLineup({ products }: { products: Product[] }) {
           </div>
         </div>
 
-        <ul className="mt-16 grid gap-x-8 gap-y-20 sm:grid-cols-2 lg:grid-cols-3 md:mt-24">
-          {ordered.map((product, index) => (
-            <li key={product.id} data-card>
-              <div data-parallax>
-                <div data-card-inner>
-                  <div className="mb-4 flex items-center gap-4 text-[11px] uppercase tracking-[0.3em] text-noir/70">
-                    <span className="text-wine">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                    <span
-                      data-line
-                      className="h-px flex-1 origin-left bg-noir/25"
-                    />
-                    <span>{stepFor(product)}</span>
+        <div className="mt-12 desk:mt-24">
+          <ul
+            ref={shelfRef}
+            data-shelf
+            tabIndex={0}
+            aria-label="The collection. Swipe sideways to browse."
+            className="relative -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-4 [scrollbar-width:none] [scroll-padding-inline:1.25rem] [&::-webkit-scrollbar]:hidden md:-mx-8 md:px-8 md:[scroll-padding-inline:2rem] desk:mx-0 desk:grid desk:snap-none desk:grid-cols-2 desk:gap-x-8 desk:gap-y-20 desk:overflow-visible desk:px-0 desk:pb-0 wide:grid-cols-3"
+          >
+            {ordered.map((product, index) => (
+              <li
+                key={product.id}
+                data-card
+                data-slug={product.slug}
+                data-step={stepFor(product)}
+                className="w-[78vw] max-w-[22rem] shrink-0 snap-center sm:w-[46vw] desk:w-auto desk:max-w-none desk:snap-align-none"
+              >
+                <div data-parallax>
+                  <div data-card-inner className="origin-center">
+                    <div className="mb-4 flex items-center gap-4 text-[11px] uppercase tracking-[0.3em] text-noir/70">
+                      <span className="text-wine">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                      <span
+                        data-line
+                        className="h-px flex-1 origin-left bg-noir/25"
+                      />
+                      <span>{stepFor(product)}</span>
+                    </div>
+                    <ProductCard product={product} index={index} />
                   </div>
-                  <ProductCard product={product} index={index} />
                 </div>
-              </div>
-            </li>
-          ))}
-        </ul>
+              </li>
+            ))}
+          </ul>
+
+          {/* Shelf counter, progress and hint: phones and upright tablets only */}
+          <div
+            data-shelf-controls
+            className="mt-5 flex items-center gap-4 text-[11px] uppercase tracking-[0.3em] text-noir/70 desk:hidden"
+          >
+            <span>
+              <span data-shelf-count className="text-wine">
+                01
+              </span>{" "}
+              / {total}
+            </span>
+            <span className="relative h-px flex-1 bg-noir/20">
+              <span
+                data-shelf-bar
+                className="absolute inset-0 origin-left bg-wine"
+                style={{ transform: `scaleX(${1 / ordered.length})` }}
+              />
+            </span>
+            <span data-shelf-name className="min-w-[5.5rem] text-right">
+              {ordered[0] ? stepFor(ordered[0]) : ""}
+            </span>
+          </div>
+          <p
+            data-shelf-hint
+            aria-hidden="true"
+            className="mt-3 text-center text-[10px] uppercase tracking-[0.34em] text-noir/50 transition-opacity duration-700 desk:hidden"
+          >
+            Swipe to browse
+          </p>
+        </div>
 
         <div
           data-cta
-          className="mt-24 flex flex-col items-center text-center md:mt-32"
+          className="mt-20 flex flex-col items-center text-center md:mt-24 desk:mt-32"
         >
           <p className="font-display text-[clamp(1.6rem,3.4vw,2.8rem)] leading-tight">
             Take your time. <em className="text-wine">The shelf is yours.</em>
