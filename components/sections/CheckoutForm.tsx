@@ -14,6 +14,7 @@ import {
 import type { FieldErrors } from "@/utils/checkout";
 import { formatNaira } from "@/utils/money";
 import type { DeliveryZone } from "@/types/product";
+import Select from "@/components/ui/Select";
 
 const inputClass =
   "mt-2 h-12 w-full rounded-lg border border-noir/30 bg-transparent px-4 text-base";
@@ -225,20 +226,22 @@ export default function CheckoutForm({ zones }: { zones: DeliveryZone[] }) {
             />
           </Field>
           <Field id="checkout-state" label="State" error={errors.state}>
-            <select
-              {...fieldProps("state")}
-              autoComplete="address-level1"
+            <Select
+              id="checkout-state"
+              label="State"
+              className="mt-2"
               value={values.state}
-              onChange={update("state")}
-              className={inputClass}
-            >
-              <option value="">Choose your state</option>
-              {NIGERIAN_STATES.map((state) => (
-                <option key={state} value={state}>
-                  {state}
-                </option>
-              ))}
-            </select>
+              onChange={(state) =>
+                setValues((current) => ({ ...current, state }))
+              }
+              placeholder="Choose your state"
+              options={NIGERIAN_STATES.map((state) => ({
+                value: state,
+                label: state,
+              }))}
+              invalid={Boolean(errors.state)}
+              describedBy={errors.state ? "checkout-state-error" : undefined}
+            />
           </Field>
           {zone && (
             <p className="text-sm text-noir/70" role="status">

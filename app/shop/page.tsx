@@ -15,8 +15,11 @@ export default async function ShopPage() {
   return (
     <div className="mx-auto max-w-7xl px-5 py-12 md:px-8 md:py-16">
       <header className="mb-10 max-w-2xl">
-        <h1 className="text-4xl md:text-5xl">The collection</h1>
-        <p className="mt-4 text-noir/80">
+        <h1 className="fade-up text-4xl md:text-5xl">The collection</h1>
+        <p
+          className="fade-up mt-4 text-noir/80"
+          style={{ animationDelay: "120ms" }}
+        >
           Six bottles for a simple routine. A concept project: all products,
           prices and ingredients are fictional.
         </p>

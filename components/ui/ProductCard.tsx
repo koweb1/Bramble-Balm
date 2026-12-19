@@ -9,22 +9,26 @@ type Props = {
   product: Product;
   index?: number;
   priority?: boolean;
+  /** The soft fade-in on load. Pages that animate their own cards turn it off. */
+  fade?: boolean;
 };
 
 export default function ProductCard({
   product,
   index = 0,
   priority = false,
+  fade = true,
 }: Props) {
   const href = `/shop/${product.slug}`;
 
   return (
     <article
-      className="fade-up group flex h-full flex-col"
-      style={{ animationDelay: `${index * 80}ms` }}
+      className={`${fade ? "fade-up " : ""}group flex h-full flex-col`}
+      style={fade ? { animationDelay: `${index * 80}ms` } : undefined}
     >
       <Link
         href={href}
+        data-card-media
         tabIndex={-1}
         aria-hidden="true"
         className="relative block aspect-[4/5] overflow-hidden bg-plum"
@@ -38,7 +42,7 @@ export default function ProductCard({
         />
         <CardBottle slug={product.slug} />
       </Link>
-      <div className="mt-4 flex flex-1 flex-col">
+      <div data-card-info className="mt-4 flex flex-1 flex-col">
         <p className="text-xs uppercase tracking-[0.2em] text-noir/70">
           {product.category}
         </p>

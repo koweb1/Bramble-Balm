@@ -7,6 +7,7 @@ import FormField, { inputClass } from "@/components/ui/FormField";
 import { NIGERIAN_STATES } from "@/utils/checkout";
 import type { ProfileErrors } from "@/utils/account";
 import type { SavedAddress } from "@/types/user";
+import Select from "@/components/ui/Select";
 
 type Props = {
   initialName: string;
@@ -127,20 +128,23 @@ export default function ProfileForm({ initialName, initialAddress }: Props) {
         />
       </FormField>
       <FormField id="profile-state" label="State" error={errors.state}>
-        <select
-          {...fieldProps("state")}
-          autoComplete="address-level1"
+        <Select
+          id="profile-state"
+          label="State"
+          className="mt-2"
           value={values.state}
-          onChange={update("state")}
-          className={inputClass}
-        >
-          <option value="">Choose your state</option>
-          {NIGERIAN_STATES.map((state) => (
-            <option key={state} value={state}>
-              {state}
-            </option>
-          ))}
-        </select>
+          onChange={(state) => {
+            setValues((current) => ({ ...current, state }));
+            setSaved(false);
+          }}
+          placeholder="Choose your state"
+          options={NIGERIAN_STATES.map((state) => ({
+            value: state,
+            label: state,
+          }))}
+          invalid={Boolean(errors.state)}
+          describedBy={errors.state ? "profile-state-error" : undefined}
+        />
       </FormField>
 
       {formError && (
