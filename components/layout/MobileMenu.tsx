@@ -3,7 +3,6 @@
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { FiX } from "react-icons/fi";
@@ -20,9 +19,10 @@ const LINKS = [
 
 // The menu button and full-screen menu for phones and upright tablets.
 export default function MobileMenu() {
-  const pathname = usePathname();
   const { totalItems, ready } = useCart();
   const [open, setOpen] = useState(false);
+  // The page the visitor is on, read in the browser when the menu opens.
+  const [current, setCurrent] = useState("");
 
   const overlayRef = useRef<HTMLDivElement>(null);
   const openButtonRef = useRef<HTMLButtonElement>(null);
@@ -73,6 +73,7 @@ export default function MobileMenu() {
       "(prefers-reduced-motion: reduce)",
     ).matches;
 
+    setCurrent(window.location.pathname);
     setOpen(true);
     timeline.current?.timeScale(reduce ? 20 : 1).play();
     requestAnimationFrame(() => closeButtonRef.current?.focus());
@@ -195,17 +196,17 @@ export default function MobileMenu() {
         >
           <ul className="space-y-1">
             {LINKS.map((link, index) => {
-              const current =
+              const isCurrent =
                 link.href === "/"
-                  ? pathname === "/"
-                  : pathname.startsWith(link.href);
+                  ? current === "/"
+                  : current.startsWith(link.href);
 
               return (
                 <li key={link.href} className="overflow-hidden">
                   <Link
                     href={link.href}
                     onClick={() => closeMenu(false)}
-                    aria-current={current ? "page" : undefined}
+                    aria-current={isCurrent ? "page" : undefined}
                     className="menu-line flex items-baseline gap-4 py-2 font-display text-[clamp(2.6rem,13vw,3.6rem)] leading-[1.05]"
                   >
                     <span
@@ -214,7 +215,7 @@ export default function MobileMenu() {
                     >
                       {String(index + 1).padStart(2, "0")}
                     </span>
-                    <span className={current ? "italic text-gold" : ""}>
+                    <span className={isCurrent ? "italic text-gold" : ""}>
                       {link.label}
                     </span>
                     {link.href === "/cart" && ready && totalItems > 0 && (
