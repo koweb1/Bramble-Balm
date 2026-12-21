@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
+import LoginRedirect from "@/components/sections/LoginRedirect";
 import LogoutButton from "@/components/sections/LogoutButton";
 import ProfileForm from "@/components/sections/ProfileForm";
 import StatusBadge from "@/components/ui/StatusBadge";
@@ -9,25 +11,71 @@ import {
   getOrdersForUser,
   getUserProfile,
 } from "@/services/account";
-import { requireUserPage } from "@/services/session";
+import { getSessionUser } from "@/services/session";
 import { formatDateTime } from "@/utils/date";
 import { formatNaira } from "@/utils/money";
+import type { Order } from "@/types/order";
+import type { UserProfile } from "@/types/user";
 
 export const metadata: Metadata = {
   title: "Your account",
   robots: { index: false, follow: false },
 };
 
+async function loadAccount(
+  uid: string,
+  email: string,
+): Promise<{ profile: UserProfile; orders: Order[] } | null> {
+  try {
+    const [existing, orders] = await Promise.all([
+      getUserProfile(uid),
+      getOrdersForUser(uid),
+    ]);
+    const profile = existing ?? (await ensureUserProfile(uid, email, ""));
+
+    return { profile, orders };
+  } catch (error) {
+    console.error("Account page could not load", error);
+    return null;
+  }
+}
+
 async function AccountContent() {
-  const user = await requireUserPage("/account");
+  // Sessions are per request, so keep this out of the prerender.
+  await connection();
 
-  const [existing, orders] = await Promise.all([
-    getUserProfile(user.uid),
-    getOrdersForUser(user.uid),
-  ]);
+  const user = await getSessionUser();
 
-  const profile =
-    existing ?? (await ensureUserProfile(user.uid, user.email, ""));
+  // No valid session: send the visitor to log in from the browser.
+  if (!user) return <LoginRedirect next="/account" />;
+
+  const account = await loadAccount(user.uid, user.email);
+
+  // Never leave the visitor on a loading message if something goes wrong.
+  if (!account) {
+    return (
+      <div className="py-20 text-center">
+        <p className="font-display text-3xl">We could not load your account</p>
+        <p className="mt-3 text-noir/70">Please try again in a moment.</p>
+        <div className="mt-6 flex justify-center gap-6 text-sm">
+          <a
+            href="/account"
+            className="underline underline-offset-4 hover:text-wine"
+          >
+            Try again
+          </a>
+          <Link
+            href="/shop"
+            className="underline underline-offset-4 hover:text-wine"
+          >
+            Back to the shop
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const { profile, orders } = account;
 
   return (
     <>

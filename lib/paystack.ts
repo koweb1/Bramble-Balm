@@ -4,8 +4,11 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 const PAYSTACK_BASE = "https://api.paystack.co";
 
 function getSecretKey(): string {
-  const key = process.env.PAYSTACK_SECRET_KEY;
-
+    const key = process.env.PAYSTACK_SECRET_KEY?.trim().replace(
+      /^["']|["']$/g,
+      "",
+    );
+    
   if (!key) {
     throw new Error("Missing PAYSTACK_SECRET_KEY");
   }

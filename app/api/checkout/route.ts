@@ -55,6 +55,37 @@ export async function POST(request: Request) {
       );
     }
 
+    const message = error instanceof Error ? error.message : String(error);
+
+    // Setup problems are logged clearly, so the Vercel logs say exactly what to fix.
+    if (message.includes("PAYSTACK_SECRET_KEY")) {
+      console.error(
+        "Checkout blocked: Paystack is not set up correctly.",
+        message,
+      );
+      return NextResponse.json(
+        {
+          error:
+            "Payments are not available right now. Please try again later.",
+        },
+        { status: 503 },
+      );
+    }
+
+    if (message.startsWith("Paystack ")) {
+      console.error(
+        "Checkout blocked: Paystack rejected the request.",
+        message,
+      );
+      return NextResponse.json(
+        {
+          error:
+            "The payment provider could not start this payment. Please try again in a moment.",
+        },
+        { status: 502 },
+      );
+    }
+
     console.error("Checkout failed", error);
     return NextResponse.json(
       { error: "Something went wrong. Please try again." },
